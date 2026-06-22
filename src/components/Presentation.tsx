@@ -17,7 +17,6 @@ import {
   Wifi,
 } from "lucide-react";
 import { slides as registrySlides } from "@/components/slides/registry";
-import { RedesignedConclusionSlide, RedesignedPerspectivesSlide } from "@/components/RedesignedConclusionPerspectiveSlides";
 import { useSlideScale } from "@/hooks/use-slide-scale";
 
 /* â”€â”€ Floating tech icons (same vibe as CoverSlide) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -114,11 +113,7 @@ const TECH_ICONS = [
   },
 ];
 
-const slides = registrySlides.map((slide) => {
-  if (slide.id === "conclusion") return { ...slide, component: RedesignedConclusionSlide };
-  if (slide.id === "perspectives") return { ...slide, component: RedesignedPerspectivesSlide };
-  return slide;
-});
+const slides = registrySlides;
 function FloatingIcon({
   icon: Icon,
   size,
@@ -605,8 +600,7 @@ export function Presentation() {
             </motion.button>
           </motion.div>
 
-          {/* Export PPTX Button */}
-          <motion.button
+          {false && <motion.button
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5, type: "spring" }}
@@ -630,7 +624,7 @@ export function Presentation() {
             }}
           >
             {exporting ? "Export en cours, veuillez patienter..." : "Exporter la présentation en PPTX"}
-          </motion.button>
+          </motion.button>}
         </div>
       </div>
     );
@@ -848,5 +842,3 @@ export function Presentation() {
     </div>
   );
 }
-
-

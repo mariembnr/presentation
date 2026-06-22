@@ -120,9 +120,6 @@ export function NboPipelineSlide() {
                     >
                       {step.label}
                     </div>
-                    <div className="text-slate-500 text-xs font-medium mt-1 leading-tight">
-                      {step.desc}
-                    </div>
                   </div>
                 </motion.div>
 

@@ -22,8 +22,6 @@ import {
 } from "./3-conception-architecture";
 
 import {
-  NboIntroSlide,
-  ModelChoixSlide,
   NboPipelineSlide,
   ChurnSlide,
   CtiSlide,
@@ -38,16 +36,13 @@ import {
 
 import {
   VideoSlide,
-  ImpactBusinessSlide,
-  InterfaceAgentSlide,
-  InterfaceAdminSlide,
 } from "./7-demo-valeur";
 
+import { MerciSlide } from "./6-conclusion-perspectives";
 import {
-  PerspectivesSlide,
-  ConclusionSlide,
-  MerciSlide,
-} from "./6-conclusion-perspectives";
+  RedesignedConclusionSlide,
+  RedesignedPerspectivesSlide,
+} from "../RedesignedConclusionPerspectiveSlides";
 
 export type SlideDef = {
   id: string;
@@ -123,7 +118,7 @@ export const slides: SlideDef[] = [
   { id: "archi", title: "Architecture Technique 3-tiers", component: ArchitectureSlide },
   { id: "video-demo", title: "Démonstration Vidéo", component: VideoSlide },
 
-  { id: "conclusion", title: "Synthèse & Conclusion", component: ConclusionSlide },
-  { id: "perspectives", title: "Perspectives d'Amélioration", component: PerspectivesSlide },
+  { id: "conclusion", title: "Synthèse & Conclusion", component: RedesignedConclusionSlide },
+  { id: "perspectives", title: "Perspectives d'Amélioration", component: RedesignedPerspectivesSlide },
   { id: "merci", title: "Merci pour votre attention", component: MerciSlide },
 ];
