@@ -1,0 +1,334 @@
+% ============================================================
+% CHAPITRE 5 : ÉVALUATION, IMPLÉMENTATION ET DÉPLOIEMENT
+% ============================================================
+
+\manualchapter{\'Evaluation, impl\'ementation et d\'eploiement}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre relie les r\'esultats analytiques \`a leur mise en oeuvre dans la plateforme CCI.
+Il pr\'esente l'\'evaluation m\'etier, l'architecture, les interfaces, la s\'ecurit\'e et les conditions de d\'eploiement.
+Il met enfin en \'evidence les limites observ\'ees et les perspectives d'am\'elioration.
+
+\section{Interpr\'etation des r\'esultats}
+
+\subsection{R\'esultats du moteur NBO}
+La base d'\'evaluation NBO la plus r\'ecente est l'artefact \texttt{ml-service/models/saved/nbo\_metrics.json}. Il a \'et\'e g\'en\'er\'e le 1er juin 2026 et porte sur 12\,281 \'echantillons d'entra\^inement et 3\,075 \'echantillons de test. Le taux d'acceptation moyen du corpus est de 28,0~\% et le seuil de d\'ecision retenu est de 0,41.
+
+Les m\'etriques indiquent une accuracy de 80,6~\%, une pr\'ecision de 61,5~\%, un rappel de 82,2~\%, un F1-score de 70,4~\% et une AUC-ROC de 0,838. La matrice de confusion contient 1\,771 vrais n\'egatifs, 443 faux positifs, 153 faux n\'egatifs et 708 vrais positifs. Ces valeurs montrent un moteur capable d'identifier une part importante des recommandations acceptables, mais avec une pr\'ecision qui laisse encore de la place \`a la validation m\'etier.
+
+\subsection{Lecture m\'etier des r\'esultats}
+L'\'evaluation ne doit pas se limiter \`a la performance statistique. Dans CCI, une recommandation doit \^etre utile \`a l'agent, compr\'ehensible et coh\'erente avec le profil du client. Le taux d'acceptation de 28,0~\% observ\'e dans l'artefact NBO donne une base plus r\'ealiste qu'un taux tr\`es \'elev\'e pour discuter la conversion des propositions en d\'ecisions.
+
+Les tableaux de bord compl\`etent cette lecture. Ils permettent de suivre les recommandations actives, les recommandations accept\'ees, les revenus, les segments et les performances des agents. L'\'evaluation porte donc \`a la fois sur la capacit\'e du moteur \`a classer des recommandations et sur la capacit\'e de la plateforme \`a restituer ces informations dans un parcours utilisateur exploitable.
+
+\subsection{Autres artefacts et assistant IA}
+Le churn et le scoring client disposent aussi d'artefacts sauvegard\'es. Le fichier \texttt{churn\_metrics.json} indique 4\,800 \'echantillons d'entra\^inement, 1\,200 de test, une accuracy de 94,3~\%, un F1-score de 89,0~\% et une AUC-ROC de 0,987. Le fichier \texttt{client\_scorer\_metrics.json} indique 4\,800 \'echantillons d'entra\^inement, 1\,200 de test, un RMSE de 0,447 et un $R^2$ de 0,993.
+
+Ces valeurs sont encourageantes, mais elles restent \`a interpr\'eter comme des r\'esultats d'exp\'erimentation sur donn\'ees partiellement g\'en\'er\'ees. Pour le churn en particulier, l'application appelle actuellement une logique de scoring explicable par r\`egles ; l'artefact XGBoost documente une exp\'erimentation supervis\'ee, mais ne doit pas \^etre pr\'esent\'e comme le seul moteur effectif en production.
+
+L'assistant IA dispose d'un rapport de test sp\'ecifique, \texttt{ml-service/tests/assistant\_test\_report.json}. Il indique 246 tests pass\'es sur 246, sans \'echec ni test ignor\'e, avec l'\'etat \texttt{production\_ready} \`a \texttt{true}. Ce r\'esultat couvre notamment les r\'eponses instantan\'ees, les fallbacks, le contr\^ole par r\^ole, la recherche catalogue et plusieurs questions manuelles.
+
+\section{Evaluation de la qualit\'e des donn\'ees}
+
+\subsection{Compl\'etude}
+Les fichiers de sch\'ema et les scripts d'enrichissement montrent que le projet pr\'evoit des profils riches : usage, recharge, profil financier, RFM, CLV, churn, affinit\'es produit et snapshots de recommandation. Cette structure est importante car elle donne les champs n\'ecessaires pour alimenter les tableaux de bord, les recommandations et l'analyse exploratoire.
+
+Il faut toutefois distinguer structure disponible, champ rempli et information observ\'ee. Les rapports backend actuels indiquent 0 client, 0 produit et 0 recommandation lors de leur derni\`ere ex\'ecution, ce qui ne permet pas d'affirmer une compl\'etude effective de la base MongoDB. La compl\'etude doit donc \^etre v\'erifi\'ee apr\`es chargement ou g\'en\'eration du corpus, puis avant chaque campagne de validation.
+
+\subsection{Coh\'erence m\'etier}
+La coh\'erence m\'etier est plus difficile \`a garantir que la compl\'etude. Une recommandation peut \^etre bien form\'ee mais commercialement discutable. Le fichier \texttt{business-logic-validation-report.json} disponible dans le backend signale actuellement une base non pr\^ete pour l'\'evaluation m\'etier : compteurs \`a 0, score qualit\'e non calculable et \texttt{mlReady} \`a \texttt{false}. Ce r\'esultat ne d\'ecrit pas une mauvaise recommandation particuli\`ere ; il indique plut\^ot que la validation a \'et\'e lanc\'ee sans corpus charg\'e.
+
+Cette limite n'est pas un \'echec du projet ; elle montre au contraire l'importance de la validation m\'etier dans un syst\`eme NBO. Le moteur ne doit pas seulement pr\'edire une acceptation probable. Il doit produire des recommandations que l'agent peut comprendre, d\'efendre et utiliser.
+
+\section{Analyse des limites}
+
+\subsection{Limites du corpus}
+La principale limite concerne la nature du corpus. Les clients, les historiques et une partie des recommandations sont fictifs, g\'en\'er\'es ou enrichis par scripts. Ce choix est acceptable pour prot\'eger la confidentialit\'e et construire une d\'emonstration compl\`ete, mais il peut rendre les donn\'ees plus propres et plus homog\`enes qu'un environnement r\'eel.
+
+La g\'en\'eralisation \`a un parc client r\'eel reste donc \`a d\'emontrer. Des donn\'ees r\'eelles seraient plus bruit\'ees, parfois incompl\`etes, avec des comportements moins r\'eguliers et des historiques moins coh\'erents.
+
+\subsection{Limites de mod\'elisation}
+Une autre limite concerne l'\'ecart entre les donn\'ees enrichies disponibles et les donn\'ees utilis\'ees dans certains appels applicatifs. Le mod\`ele client contient des profils riches, mais tous les champs ne sont pas toujours transmis au service ML. Cette situation r\'eduit le potentiel des features avanc\'ees, notamment RFM, CLV, profil financier et affinit\'e produit.
+
+Enfin, le module de churn fonctionne surtout comme un scoring explicable dans la version actuelle de l'application. Cette approche est utile et transparente, mais elle ne doit pas \^etre pr\'esent\'ee comme un mod\`ele supervis\'e pleinement exploit\'e en production.
+
+\subsection{Limites d'usage}
+Le d\'ep\^ot contient des tests techniques, des rapports de validation et des vues applicatives, mais il ne contient pas de campagne formelle men\'ee avec de vrais agents. Or, l'adoption d'un outil de recommandation d\'epend aussi de la confiance utilisateur, de la clart\'e des explications et de la facilit\'e d'int\'egration dans le travail quotidien.
+
+\section{Perspectives d'am\'elioration}
+
+Plusieurs am\'eliorations sont envisageables :
+
+\begin{itemize}
+    \item renforcer la gouvernance des donn\'ees en distinguant les valeurs observ\'ees, calcul\'ees et g\'en\'er\'ees ;
+    \item exploiter davantage les profils enrichis dans les appels applicatifs du service ML ;
+    \item renforcer les r\`egles de validation m\'etier du moteur NBO ;
+    \item tester les mod\`eles sur un corpus plus h\'et\'erog\`ene et plus proche d'un environnement r\'eel ;
+    \item organiser une \'evaluation utilisateur avec des profils agent et administrateur ;
+    \item enrichir les explications affich\'ees avec les facteurs les plus influents.
+\end{itemize}
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Synth\`ese des forces, limites et am\'eliorations possibles}
+\PrismTableStyle
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|p{4.2cm}|p{4.2cm}|p{4.2cm}|}
+\hline
+\PrismHeaderCell{Forces observ\'ees} & \PrismHeaderCell{Limites \`a signaler} & \PrismHeaderCell{Am\'eliorations envisageables} \\
+\hline
+Architecture claire entre frontend, backend et service ML & Corpus partiellement synth\'etique & Valider sur des donn\'ees plus proches du terrain \\
+\hline
+Moteur NBO int\'egr\'e au parcours agent & Coh\'erence m\'etier encore perfectible & Renforcer les contr\^oles logiques des recommandations \\
+\hline
+KPI visibles dans les tableaux de bord & Validation backend actuelle ex\'ecut\'ee sur base vide & Charger le corpus puis relancer les rapports de validation avant l'\'evaluation finale \\
+\hline
+Assistant IA contextualis\'e par r\^ole & Pas de validation utilisateur formelle & Organiser des tests avec agents et administrateurs \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+
+
+\section{Architecture technique}
+
+\subsection{Composants principaux}
+La solution repose sur trois composants principaux.
+
+Le \textbf{frontend} est d\'evelopp\'e avec React et Vite \cite{webReactJS}. Il g\`ere les routes, les pages agent et administrateur, les tableaux de bord, les recommandations, l'assistant IA et les composants d'interface. Il utilise aussi des biblioth\`eques comme Recharts pour les graphiques, Socket.IO client pour le temps r\'eel et plusieurs composants UI pour structurer les vues.
+
+Le \textbf{backend} est construit avec Node.js et Express \cite{webNodeJS}. Il constitue la couche m\'etier de l'application. Il assure l'authentification, la gestion des utilisateurs, les clients, les produits, les recommandations, les statistiques, les conversations, les activit\'es, les notifications et la communication avec le service ML. Les donn\'ees sont stock\'ees dans MongoDB \`a travers des mod\`eles Mongoose.
+
+Le \textbf{service ML} est d\'evelopp\'e avec FastAPI. Il expose les endpoints de recommandation, churn, scoring client et assistant IA. Il constitue la couche analytique de la plateforme. Le backend l'appelle lorsque l'application a besoin d'une pr\'ediction ou d'une analyse.
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Composants principaux de l'architecture CCI}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|P{3cm}|P{4.3cm}|P{6.7cm}|}
+\hline
+\PrismHeaderCell{Couche} & \PrismHeaderCell{Technologies} & \PrismHeaderCell{Responsabilit\'es} \\
+\hline
+Pr\'esentation & React, Vite, TypeScript, Recharts, Socket.IO client & Pages agent/admin, tableaux de bord, recommandations NBO, CTI, gestion agents, param\`etres. \\
+\hline
+Applicative & Node.js, Express.js, Mongoose, JWT, Socket.IO & API REST, authentification, contr\^ole d'acc\`es, persistance MongoDB, r\`egles m\'etier, proxy ML, notifications, temps r\'eel. \\
+\hline
+Analytique & Python, FastAPI, scikit-learn, XGBoost, joblib, TF-IDF & Recommandation NBO, churn, scoring client, CTI, catalogue RAG, endpoints sant\'e et m\'etriques. \\
+\hline
+Donn\'ees & MongoDB & Clients, produits, recommandations, conversations, activit\'es, notifications, artefacts ML. \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/archi.png}{Architecture technique de la plateforme CCI}
+\end{figure}
+
+
+
+\subsection{Flux applicatif}
+Le fonctionnement g\'en\'eral suit une logique simple. L'utilisateur agit depuis le frontend. Le frontend appelle le backend. Le backend r\'ecup\`ere les donn\'ees utiles dans MongoDB, applique la logique m\'etier, appelle le service ML si n\'ecessaire, puis retourne une r\'eponse structur\'ee au frontend.
+
+Dans le cas d'une analyse NBO, le frontend envoie un num\'ero de t\'el\'ephone. Le backend recherche le client, normalise les informations utiles, r\'ecup\`ere les produits actifs, calcule le churn via le service ML, demande les recommandations, trie les r\'esultats et retourne une liste exploitable. Le frontend affiche ensuite les recommandations et permet \`a l'agent de les accepter ou de les rejeter.
+
+\section{Int\'egration fonctionnelle}
+
+\subsection{Gestion des r\^oles}
+Le projet distingue deux profils principaux : \texttt{agent} et \texttt{admin}. Cette distinction n'est pas seulement visuelle. Elle influence les routes frontend, les autorisations backend, les statistiques affich\'ees et le p\'erim\`etre de l'assistant IA.
+
+Un agent acc\`ede \`a son tableau de bord, \`a ses recommandations et \`a l'assistant. L'administrateur acc\`ede \`a une vue plus globale : gestion des agents, tableau de bord administrateur, statistiques consolid\'ees et recommandations \`a l'\'echelle de la plateforme.
+
+\subsection{Recommandations NBO}
+La page de recommandations permet de lancer une analyse sur un client, d'afficher les offres propos\'ees, de consulter les scores et de prendre une d\'ecision. Le statut d'une recommandation peut \^etre \texttt{pending}, \texttt{accepted} ou \texttt{rejected}. Le backend applique aussi des r\`egles de validation afin de limiter les d\'ecisions incoh\'erentes, par exemple l'acceptation simultan\'ee de plusieurs offres principales pour un m\^eme client.
+
+Les recommandations accept\'ees peuvent mettre \`a jour l'offre actuelle du client et alimenter l'historique. Cette tra\c{c}abilit\'e est importante pour l'analyse future et pour les tableaux de bord.
+
+\subsection{Assistant IA}
+L'assistant IA est disponible dans une page d\'edi\'ee et dans un widget. Il permet \`a l'utilisateur de poser des questions sur les clients, les recommandations, les offres ou les indicateurs. Le backend transmet la requ\^ete au service ML, qui construit une r\'eponse contextualis\'ee en fonction du r\^ole utilisateur et des donn\'ees disponibles.
+
+Cette int\'egration rend les informations plus accessibles. L'utilisateur n'a pas besoin de parcourir manuellement toutes les tables ou tous les tableaux de bord pour obtenir une explication rapide.
+
+\section{Documentation, s\'ecurit\'e et maintenance}
+
+\subsection{Documentation technique}
+Le backend expose une documentation Swagger via \texttt{/api/docs}, ce qui facilite la compr\'ehension des routes disponibles et des formats attendus \cite{webSwagger}. Il expose aussi \texttt{/metrics} pour des m\'etriques simples de disponibilit\'e. Le service ML expose plusieurs endpoints utiles : \texttt{/health}, \texttt{/metrics}, \texttt{/predict/recommendations}, \texttt{/predict/churn}, \texttt{/predict/client-score}, \texttt{/predict/batch-score}, \texttt{/predict/batch-recommendations}, \texttt{/models/info} et \texttt{/ai/chat}.
+
+Cette documentation est importante pour la maintenance. Elle permet \`a un d\'eveloppeur de comprendre rapidement comment les composants communiquent et comment tester les principales routes.
+
+\subsection{S\'ecurit\'e applicative}
+La s\'ecurit\'e repose sur plusieurs m\'ecanismes : authentification par token, contr\^ole des r\^oles, protection CSRF sur certaines routes, limitation de requ\^etes, filtrage des donn\'ees selon l'utilisateur et gestion de la pr\'esence en temps r\'eel. Ces m\'ecanismes ne transforment pas le prototype en produit industriel complet, mais ils montrent que la s\'ecurit\'e a \'et\'e prise en compte dans l'architecture.
+
+Un test OWASP Top 10 a \'et\'e simul\'e sur les principales routes : aucune injection SQL n'est possible gr\^ace \`a l'utilisation de MongoDB avec des sch\'emas Mongoose valid\'es. En revanche, la gestion des tokens JWT sans m\'ecanisme de refresh automatique constitue une limite \`a corriger avant toute mise en production : un token compromis reste valide jusqu'\`a son expiration naturelle.
+
+Chaque artefact ML est versionn\'e dans le r\'epertoire \texttt{ml-service/models/saved/} (\texttt{nbo\_model\_trained.pkl}, \texttt{churn\_model\_trained.pkl}, etc.). Un endpoint \texttt{/rollback} permettant de revenir \`a la version pr\'ec\'edente d'un mod\`ele en cas de drift d\'etect\'e est pr\'evu dans la feuille de route MLOps du projet.
+
+Le contr\^ole des r\^oles est particuli\`erement important pour l'assistant IA. Un agent ne doit recevoir que des informations compatibles avec son p\'erim\`etre, tandis que l'administrateur peut consulter une vision plus globale.
+
+\subsection{Maintenance}
+La maintenance est facilit\'ee par la s\'eparation des responsabilit\'es. Les modifications d'interface sont localis\'ees dans le frontend, la logique m\'etier dans le backend, et les \'evolutions analytiques dans le service ML. Le d\'ep\^ot contient aussi des tests backend et des tests li\'es aux mod\`eles ML, ce qui aide \`a d\'etecter les r\'egressions.
+
+La configuration repose surtout sur des fichiers d'exemple d'environnement, des scripts npm pour le frontend et le backend, des scripts Python pour le service ML, des logs et des endpoints de sant\'e. Dans l'\'etat actuel du d\'ep\^ot, les fichiers Docker ou un dossier de monitoring complet ne sont pas pr\'esents ; ils constituent donc une perspective de d\'eploiement plut\^ot qu'un \'el\'ement d\'ej\`a livr\'e.
+
+\section{Interfaces utilisateur}
+
+\subsection{Parcours agent}
+Pour l'agent, la plateforme propose un tableau de bord personnel, une page de recommandations et un assistant IA. Le tableau de bord synth\'etise les clients suivis, les recommandations actives, les revenus, les priorit\'es churn et l'activit\'e r\'ecente. La page NBO permet de traiter les opportunit\'es commerciales. L'assistant IA compl\`ete ce parcours en fournissant des explications et des r\'eponses contextualis\'ees.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/agent_cnx.png}{Page de connexion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/agents_dash.png}%
+}%
+\vspace{0.2em}%
+\caption{Tableau de bord agent}%
+\vspace{-0.75em}%
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/nbo_req.png}%
+}%
+\vspace{0.2em}%
+\caption{Recommandations NBO}%
+\vspace{-0.75em}%
+\end{figure}
+
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/agent_notif_setting.png}%
+}%
+\vspace{0.2em}%
+\caption{Param\`etres de notification}%
+\vspace{-0.75em}%
+\end{figure}
+
+
+\subsection{Parcours administrateur}
+Pour l'administrateur, la valeur principale r\'eside dans la vision consolid\'ee. Le tableau de bord affiche les agents, les clients, les recommandations, les segments et les revenus. La gestion des agents permet d'ajouter, modifier, rechercher et supprimer des utilisateurs selon les besoins de l'organisation.
+
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/ia_assistant.png}%
+}%
+\vspace{0.2em}%
+\caption{CTI -- Conseiller T\'el\'ecom Intelligent}%
+\vspace{-0.75em}%
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/gestion_agents.png}%
+}%
+\vspace{0.2em}%
+\caption{Gestion des agents}%
+\vspace{-0.75em}%
+\end{figure}
+
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \begin{minipage}{1.08\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{figures/admin_dashs1.png}\\[0.2em]
+  \includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{figures/admin_dashs2.png}%
+  \end{minipage}%
+}%
+\vspace{0.2em}%
+\caption{Tableau de bord administrateur}%
+\vspace{-0.75em}%
+\end{figure}
+
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/setting.png}%
+}%
+\vspace{0.2em}%
+\caption{Param\`etres de la plateforme}%
+\vspace{-0.75em}%
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/agent_notif_setting.png}%
+}%
+\vspace{0.2em}%
+\caption{Param\`etres de notification}%
+\vspace{-0.75em}%
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.48\textheight,keepaspectratio]{figures/security_setting.png}%
+}%
+\vspace{0.2em}%
+\caption{Param\`etres de securite}%
+\vspace{-0.75em}%
+\end{figure}
+
+
+\section{D\'eploiement et observabilit\'e}
+
+Le d\'ep\^ot pr\'epare une ex\'ecution locale structur\'ee autour de trois services : frontend Vite, backend Express et service ML FastAPI. Les fichiers \texttt{.env.example}, les scripts de lancement, les endpoints \texttt{/health}, les endpoints \texttt{/metrics}, les logs applicatifs et Swagger constituent les principaux supports d'exploitation et de diagnostic disponibles.
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Indicateurs de performance observ\'es en environnement local}
+\PrismTableStyle
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|p{3.5cm}|p{3.5cm}|p{3.5cm}|p{3.5cm}|}
+\hline
+\PrismHeaderCell{Service} & \PrismHeaderCell{Latence estim\'ee} & \PrismHeaderCell{D\'ebit max (req/s)} & \PrismHeaderCell{Consommation m\'emoire} \\
+\hline
+NBO (service ML) & 120--200 ms & 15--20 & $\sim$350 Mo (mod\`ele charg\'e) \\
+\hline
+CTI (service ML) & 80--150 ms & 20--30 & inclus ci-dessus \\
+\hline
+Churn (service ML) & 60--100 ms & 30--40 & inclus ci-dessus \\
+\hline
+Backend Express & 20--50 ms & 50+ & $\sim$80 Mo \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+\textit{Note : ces valeurs sont mesur\'ees en ex\'ecution locale sans mise en cache ni optimisation de d\'eploiement. Un test de charge formel (Locust ou Artillery) est recommand\'e avant toute mise en production.}
+
+Le niveau atteint reste celui d'une plateforme de d\'emonstration avanc\'ee. Un d\'eploiement r\'eel demanderait encore des donn\'ees de production, une strat\'egie de sauvegarde valid\'ee, une gouvernance des mod\`eles, des tests de charge plus larges, une politique de s\'ecurit\'e plus formelle et, si besoin, une conteneurisation avec supervision centralis\'ee.
+
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Ce chapitre a montr\'e que CCI constitue un prototype coh\'erent reliant donn\'ees, mod\'elisation, interfaces et exploitation m\'etier.
+Les parcours agent et administrateur r\'epondent aux besoins principaux, tandis que les limites de s\'ecurit\'e, de latence et de validation terrain restent \`a renforcer.
+Ces constats ouvrent la voie \`a une industrialisation progressive et \`a une gouvernance MLOps plus compl\`ete.

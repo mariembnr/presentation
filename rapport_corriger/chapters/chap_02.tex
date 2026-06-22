@@ -1,0 +1,301 @@
+% ============================================================
+% CHAPITRE 2 : COMPRÉHENSION DU MÉTIER
+% ============================================================
+
+\manualchapter{Compr\'ehension du m\'etier}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre analyse le contexte m\'etier dans lequel s'inscrit la plateforme CCI.
+Il identifie les besoins, les acteurs, les processus commerciaux et les contraintes principales.
+Il pr\'esente ensuite la conception fonctionnelle retenue pour transformer ces besoins en solution exploitable.
+
+% ============================================================
+\section{Contexte m\'etier d\'etaill\'e}
+% ============================================================
+
+\subsection{Le secteur des t\'el\'ecommunications : dynamiques et enjeux}
+
+Le march\'e des t\'el\'ecommunications se caract\'erise par une intensit\'e concurrentielle \'elev\'ee et une pression permanente sur les marges op\'erationnelles. Dans des march\'es arriv\'es \`a maturit\'e, la croissance par l'acquisition de nouveaux clients devient co\^uteuse et difficile. Les op\'erateurs d\'eplacent donc progressivement leur priorit\'e vers la r\'etention et le d\'eveloppement de la valeur des clients existants. Selon les \'etudes du secteur, conqu\'erir un nouveau client co\^ute en moyenne cinq fois plus cher que de conserver un client existant, et une am\'elioration de 5\,\% du taux de r\'etention peut augmenter la rentabilit\'e de 25 \`a 95\,\% selon les contextes.
+
+Dans ce cadre, la relation client devient un levier strat\'egique de premier plan. Elle ne se limite plus \`a la gestion des r\'eclamations ou \`a l'activation de nouveaux services. Elle englobe la personnalisation des offres, la d\'etection pr\'ecoce des signaux de d\'esengagement, la segmentation du portefeuille et l'anticipation des besoins. Ces objectifs requi\`erent une exploitation fine des donn\'ees disponibles, ce que les solutions CRM classiques ne permettent pas toujours de r\'ealiser efficacement.
+
+\subsection{La probl\'ematique du churn dans les t\'el\'ecoms}
+
+Le churn, ou attrition client, d\'esigne le ph\'enom\`ene par lequel un client r\'eduit significativement son usage, migre vers un concurrent ou r\'esilie son contrat. Dans les t\'el\'ecoms, deux types de churn sont g\'en\'eralement distingu\'es : le churn volontaire, lorsque le client prend une d\'ecision active de changement, et le churn involontaire, li\'e \`a un impay\'e ou \`a une probl\'ematique technique. Le premier est le plus pr\'eoccupant car il r\'ev\`ele souvent une insatisfaction structurelle.
+
+Les signaux pr\'ecurseurs du churn sont multiples : baisse progressive des recharges, r\'eduction de l'usage data, augmentation des contacts support, absence de r\'eaction aux promotions, anciennet\'e \'elev\'ee du dernier contact commercial et stagnation du revenu mensuel. Ces signaux ne se manifestent pas de mani\`ere isol\'ee ; c'est leur combinaison et leur \'evolution temporelle qui permettent d'identifier un client v\'eritablement \`a risque. Un mod\`ele de churn performant doit donc int\'egrer des variables comportementales, financi\`eres et relationnelles dans une logique multidimensionnelle.
+
+\subsection{La personnalisation des offres et le Next Best Offer}
+
+La personnalisation commerciale est un imp\'eratif dans le contexte actuel. Un catalogue t\'el\'ecom peut contenir plusieurs dizaines d'offres, d'options et de services, rendant la s\'election manuelle de la meilleure proposition quasi impossible pour un agent sans aide \`a la d\'ecision. La logique \textit{Next Best Offer} (NBO) r\'epond \`a ce besoin en identifiant, pour chaque client, l'offre ou l'option la plus susceptible d'\^etre accept\'ee compte tenu de son profil, de son usage actuel, de sa situation financi\`ere et de son risque de churn.
+
+Le NBO va au-del\`a d'une simple recommandation produit. Il int\`egre une dimension commerciale (maximiser le revenu), une dimension de r\'etention (r\'eduire le risque de churn) et une dimension d'exp\'erience client (proposer une offre coh\'erente avec les besoins r\'eels). Dans CCI, cette logique est impl\'ement\'ee via un mod\`ele XGBoost entra\^in\'e sur les historiques de d\'ecision et les profils clients, compl\'et\'e par des r\`egles m\'etier de filtrage.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/context_metuier.png}{Contexte m\'etier du projet CCI}
+\end{figure}
+
+% ============================================================
+\section{Analyse du besoin}\label{sec:analyse-besoin}
+% ============================================================
+
+
+\subsection{Pr\'esentation de l'organisme d'accueil}
+Ce projet de fin d'\'etudes a \'et\'e r\'ealis\'e au sein de \textbf{BillCom Consulting}. L'entreprise intervient dans l'int\'egration de syst\`emes d'information, notamment dans les domaines du CRM, du \textit{Customer Care and Billing}, du provisioning, de la m\'ediation et des solutions destin\'ees aux op\'erateurs t\'el\'ecoms \cite{webArticle1}. Ce contexte rend le sujet particuli\`erement coh\'erent, car CCI s'inscrit dans une probl\'ematique proche des activit\'es de l'entreprise : am\'eliorer l'exploitation des donn\'ees clients et renforcer l'aide \`a la d\'ecision commerciale.
+
+\subsubsection{BillCom Consulting}
+BillCom Consulting se positionne comme un int\'egrateur de solutions pour les op\'erateurs et les organisations ayant besoin de syst\`emes CRM, de facturation, de support et d'int\'egration. Ses activit\'es couvrent notamment :
+
+\begin{itemize}
+    \item le conseil m\'etier et technique autour des solutions CRM et billing ;
+    \item l'int\'egration et la personnalisation de syst\`emes d'information ;
+    \item le support, la formation et l'accompagnement des clients ;
+    \item la maintenance et l'optimisation de plateformes existantes.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/billcomConsulting.png}{Logo de BillCom Consulting \cite{webArticle1}}
+\end{figure}
+
+\subsubsection{Fiche d'informations g\'en\'erales}
+
+\begin{itemize}
+    \item \textbf{Nom de l'entreprise :} BillCom Consulting ;
+    \item \textbf{Domaine :} int\'egration de syst\`emes, CRM, billing et solutions t\'el\'ecoms ;
+    \item \textbf{Adresse indiqu\'ee sur le site officiel :} Immeuble Golden Towers, Bureau B10.2, Zone Urbaine Nord, Tunis, Tunisie ;
+    \item \textbf{T\'el\'ephone :} +216 23 310 000 ;
+    \item \textbf{Email :} contact@billcom-consulting.com ;
+    \item \textbf{Site web :} https://www.billcom-consulting.com.
+\end{itemize}
+
+\subsection{Besoin m\'etier}
+Dans un contexte t\'el\'ecom, un agent commercial doit prendre des d\'ecisions rapides \`a partir d'informations nombreuses : offre actuelle, historique d'usage, recharges, revenu, segment, dernier contact, recommandations et risque de churn. Le probl\`eme n'est pas uniquement l'existence des donn\'ees ; c'est leur transformation en action. Une fiche client riche mais difficile \`a interpr\'eter ne suffit pas \`a guider l'agent.
+
+CCI r\'epond \`a ce besoin en proposant une plateforme qui relie les donn\'ees et les usages. L'agent peut consulter ses KPI, identifier des clients prioritaires, lancer une analyse NBO et prendre une d\'ecision sur les recommandations. L'administrateur peut suivre la performance globale, les agents, les segments, les revenus et l'adoption des outils d'assistance.
+
+% \begin{figure}[H]
+% \centering
+% \includegraphics[width=0.95\columnwidth]{figures/FIG1.png}
+% \caption{Positionnement fonctionnel de la plateforme CCI}
+% \end{figure}
+
+\subsection{Probl\'ematiques m\'etier}\label{sec:problematiques-metier}
+
+L'analyse du besoin met en \'evidence six probl\'ematiques principales dont le niveau d'impact et d'urgence varie.
+
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/prob.png}{Matrice impact / urgence des probl\'ematiques m\'etier de CCI}
+\end{figure}
+
+La matrice Impact / Urgence présentée ci-dessus permet de hiérarchiser les six défis majeurs identifiés lors de l'analyse des besoins, afin de structurer efficacement la feuille de route du projet. Le quadrant supérieur droit concentre les actions dites critiques, à savoir la prévention du churn et la valorisation de la donnée. Ces éléments requièrent une intervention immédiate, car ils impactent directement la rétention client et la transformation des traces CRM brutes en indicateurs actionnables.
+
+Au centre et dans la zone stratégique, la personnalisation NBO (Next Best Offer), l'explicabilité des modèles d'IA et la résolution de la dispersion de l'information forment le cœur fonctionnel du système ; leur planification est essentielle pour garantir la pertinence des recommandations et l'adhésion des agents de relation client. Enfin, le pilotage de la performance, bien que crucial pour le suivi analytique à long terme, est positionné en zone de surveillance à plus faible urgence relative, constituant une brique de restitution finale qui vient couronner le dispositif technique.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/problematique.png}{Synth\`ese des probl\'ematiques m\'etier du projet CCI}
+\end{figure}
+
+% ============================================================
+\section{Analyse d\'etaill\'ee des parties prenantes}
+% ============================================================
+
+\subsection{Identification des acteurs}
+
+La plateforme CCI s'adresse \`a deux cat\'egories d'utilisateurs directs : l'agent commercial, qui constitue l'utilisateur op\'erationnel quotidien de la solution, et le chef d'agence, qui en est le pilote strat\'egique. Ces deux profils ont des objectifs diff\'erents, des contraintes sp\'ecifiques et des indicateurs de performance distincts. Les comprendre avec pr\'ecision est indispensable pour concevoir une interface adapt\'ee et des fonctionnalit\'es r\'eellement utiles.
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Analyse d\'etaill\'ee des parties prenantes de la plateforme CCI}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|P{2.3cm}|P{3.2cm}|P{3.3cm}|P{2.8cm}|P{3.0cm}|}
+\hline
+\PrismHeaderCell{Acteur} & \PrismHeaderCell{Objectifs} & \PrismHeaderCell{Besoins} & \PrismHeaderCell{Contraintes} & \PrismHeaderCell{KPI principaux} \\
+\hline
+Agent commercial &
+Convertir les recommandations NBO, r\'eduire le churn de son portefeuille, atteindre ses objectifs de revenu mensuel. &
+Identifier rapidement les clients prioritaires, disposer d'explications claires sur les recommandations, acc\'eder au CTI pour les questions m\'etier. &
+Temps de traitement limit\'e par client, mauvaise connaissance des mod\`eles ML, besoin de confiance dans les recommandations. &
+Taux de conversion NBO, revenu g\'en\'er\'e, nombre de clients trait\'es, priorit\'es churn g\'er\'ees. \\
+\hline
+Chef d'agence &
+Piloter la performance globale de l'\'equipe, suivre l'adoption des outils, identifier les agents sous-performants, analyser la segmentation du portefeuille. &
+Tableau de bord consolid\'e, lecture des KPI en temps r\'eel, gestion des agents, suivi des recommandations accept\'ees et du revenu global. &
+N\'ecessit\'e d'une vision synth\'etique lisible, absence de formation technique approfondie, besoin de comparabilit\'e entre agents. &
+Revenu total, recommandations accept\'ees, taux de churn global, performance des top agents, adoption du CTI. \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+% ============================================================
+\section{Objectifs analytiques}\label{sec:objectifs-analytiques}
+% ============================================================
+
+\subsection{Questions auxquelles le projet doit r\'epondre}
+Les besoins pr\'ec\'edents se traduisent en questions analytiques :
+
+\begin{itemize}
+    \item Quels clients doivent \^etre prioris\'es selon leur risque de churn, leur segment, leur revenu, leur usage et la r\'ecence du dernier contact ?
+    \item Quelle offre principale ou quelle option NBO recommander \`a un client selon son plan actuel, son usage, ses recharges et son budget ?
+    \item Quel niveau de confiance associer \`a une recommandation et comment l'expliquer \`a l'agent ?
+    \item Quels clients montrent les signaux les plus forts de d\'esengagement ?
+    \item Comment classer les clients selon leur valeur, leur priorit\'e commerciale et leur potentiel ?
+    \item Quels agents obtiennent les meilleurs r\'esultats en conversion, revenu et activit\'e ?
+    \item Quelles offres ou cat\'egories sont les plus accept\'ees ?
+    \item Comment mesurer l'usage de l'assistant IA et son apport dans le parcours des agents ?
+\end{itemize}
+
+Ces questions montrent que CCI est une plateforme de d\'ecision assist\'ee. Les diff\'erentes fonctions ne sont pas ind\'ependantes : le profil client influence la recommandation, la recommandation influence la conversion, et la conversion alimente ensuite les tableaux de bord.
+
+\subsection{Indicateurs de performance}\label{sec:kpis-metier}
+Les KPI doivent refl\'eter \`a la fois l'efficacit\'e commerciale, la qualit\'e analytique et l'activit\'e applicative.
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{KPI de la plateforme selon le r\^ole utilisateur}
+\PrismTableStyle
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|p{2.5cm}|p{4.4cm}|p{7cm}|}
+\hline
+\PrismHeaderCell{R\^ole} & \PrismHeaderCell{KPI} & \PrismHeaderCell{Usage m\'etier} \\
+\hline
+Agent & Taux de conversion & Mesurer l'efficacit\'e des recommandations trait\'ees. \\
+\hline
+Agent & Recommandations actives & Suivre les opportunit\'es encore \`a traiter. \\
+\hline
+Agent & Revenu mensuel g\'en\'er\'e & Evaluer l'impact commercial personnel. \\
+\hline
+Agent & Clients suivis & Situer la charge de portefeuille. \\
+\hline
+Agent & Priorit\'es churn & Identifier les dossiers sensibles \`a traiter rapidement. \\
+\hline
+Agent & Usage de l'assistant IA & Suivre les conversations et l'aide fournie par l'assistant. \\
+\hline
+Agent & Gain de temps estim\'e (min/client) & \'Evaluer le temps \'econom\'e gr\^ace \`a l'aide \`a la d\'ecision automatis\'ee ; cible estim\'ee : --30\,\% par rapport \`a un traitement manuel. \\
+\hline
+Agent & Taux de conversion cible & Mesurer l'\'evolution du taux d'acceptation des recommandations par rapport \`a l'\'etat initial sans NBO. \\
+\hline
+Administrateur & Agents totaux et agents en ligne & Visualiser la capacit\'e et l'activit\'e de l'\'equipe. \\
+\hline
+Administrateur & Clients totaux & Evaluer la taille du portefeuille global. \\
+\hline
+Administrateur & Recommandations accept\'ees & Mesurer le volume de d\'ecisions converties. \\
+\hline
+Administrateur & R\'epartition par segment & Lire la structure globale du portefeuille client. \\
+\hline
+Administrateur & Top agents & Identifier les meilleurs profils selon revenu, conversion et couverture client. \\
+\hline
+Administrateur & Top offres et revenu mensuel & Relier les performances commerciales aux offres propos\'ees. \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+Au-del\`a de ces KPI, le score de confiance d'une recommandation, le score de churn, le segment client et le statut des recommandations restent essentiels pour interpr\'eter l'activit\'e.
+
+% ============================================================
+\section{Analyse d\'etaill\'ee des processus m\'etier}
+% ============================================================
+
+\subsection{Workflow commercial complet}
+
+Le workflow commercial de la plateforme CCI peut \^etre d\'ecrit comme une cha\^ine d'actions structur\'ees autour de la rencontre entre un profil client et une recommandation produit.
+
+L'agent commence par s\'electionner un client depuis son tableau de bord ou en saisissant un num\'ero de t\'el\'ephone. La plateforme affiche imm\'ediatement le profil enrichi du client : offre actuelle, segment, score de churn, revenu mensuel, derni\`ere interaction et priorit\'e commerciale. L'agent lance ensuite une analyse NBO. Le backend interroge le service ML, qui calcule les recommandations en croisant le profil client avec le catalogue actif. La liste de recommandations retourn\'ee est tri\'ee par score de confiance. L'agent consulte les propositions, examine les justifications affich\'ees et prend une d\'ecision d'acceptation ou de rejet. Chaque d\'ecision est enregistr\'ee et alimente les tableaux de bord ainsi que les futures campagnes d'entra\^inement.
+
+\subsection{Cycle de vie d'une recommandation}
+
+Une recommandation NBO passe par plusieurs \'etats successifs depuis sa g\'en\'eration jusqu'\`a son archivage. Le statut initial est \texttt{pending} : la recommandation a \'et\'e produite et est disponible pour l'agent mais aucune d\'ecision n'a encore \'et\'e prise. Apr\`es intervention de l'agent, le statut devient \texttt{accepted} ou \texttt{rejected}. Chaque transition est horodat\'ee et associ\'ee \`a un contexte : le snapshot du profil client au moment de la recommandation est conserv\'e, permettant une analyse r\'etrospective.
+
+Cette tra\c{c}abilit\'e est essentielle pour deux raisons. D'une part, elle permet d'\'evaluer la pertinence des recommandations produites par le mod\`ele en comparant les profils des cas accept\'es et rejet\'es. D'autre part, elle constitue un jeu de donn\'ees d'apprentissage pour les futures campagnes de r\'e-entra\^inement.
+
+\subsection{Cycle de traitement d'un client \`a risque de churn}
+
+Le traitement d'un client \`a risque de churn suit une logique diff\'erente de celle d'une recommandation d'upgrade. L'objectif n'est plus d'augmenter le revenu mais de pr\'evenir une perte. Le cycle commence par l'identification automatique du client : son score de churn d\'epasse un seuil configurable, ce qui d\'eclenche une alerte visible dans le tableau de bord de l'agent. L'agent consulte le profil du client, examine les signaux de risque affich\'es (dernier contact, usage, tendance de recharge) et lance une analyse NBO orient\'ee r\'etention. La recommandation propos\'ee peut \^etre une offre \`a prix r\'eduit, une option gratuite pour une p\'eriode limit\'ee, ou simplement un contact t\'el\'ephonique personnalis\'e. La d\'ecision est enregistr\'ee et contribue \`a mettre \`a jour le score de risque du client.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/processus.png}{Processus m\'etier de la plateforme CCI}
+\end{figure}
+
+% ============================================================
+\section{Conception de la solution propos\'ee}
+% ============================================================
+
+\subsection{Diagramme de cas d'utilisation}
+
+Le diagramme de cas d'utilisation synth\'etise les interactions entre les acteurs et les fonctionnalit\'es de la plateforme.
+
+\begin{figure}[H]
+\centering
+\vspace{-0.8em}%
+\makebox[\textwidth][c]{%
+  \includegraphics[width=1.08\textwidth,height=0.68\textheight,keepaspectratio]{figures/cci_usecase.drawio.png}%
+}%
+\vspace{0.25em}%
+\caption{Diagramme de cas d'utilisation de la plateforme CCI}%
+\vspace{-0.75em}%
+\end{figure}
+
+\subsection{Besoins fonctionnels}
+
+Les besoins fonctionnels principaux sont :
+
+\begin{itemize}
+    \item authentifier les utilisateurs et distinguer les r\^oles \texttt{admin} et \texttt{agent} ;
+    \item permettre au chef d'agence de cr\'eer, modifier, supprimer et suivre les agents ;
+    \item consulter les tableaux de bord agent et chef d'agence avec KPI en temps r\'eel ;
+    \item lancer une analyse NBO \`a partir d'un num\'ero de t\'el\'ephone et afficher les recommandations tri\'ees par score ;
+    \item accepter ou rejeter une recommandation avec contr\^ole des r\`egles m\'etier (une offre principale par analyse) ;
+    \item mettre \`a jour le plan courant du client lorsqu'une offre principale est accept\'ee ;
+    \item conserver le snapshot client et l'historique des d\'ecisions pour chaque recommandation ;
+    \item utiliser le CTI pour interroger le catalogue, les clients et les indicateurs selon le r\^ole ;
+    \item diffuser les changements importants en temps r\'eel via Socket.IO.
+\end{itemize}
+
+\subsection{Besoins non fonctionnels}
+
+\begin{itemize}
+    \item \textbf{S\'ecurit\'e} : authentification JWT, contr\^ole d'acc\`es par r\^ole, protection CSRF, limitation de d\'ebit ;
+    \item \textbf{Tra\c{c}abilit\'e} : activit\'es, recommandations, statuts, dates de d\'ecision, journaux et m\'etriques ;
+    \item \textbf{Performance} : appels API born\'es par timeout, cache sur les statistiques, traitements parall\'elis\'es ;
+    \item \textbf{Maintenabilit\'e} : s\'eparation frontend/backend/ML, tests automatis\'es, documentation Swagger ;
+    \item \textbf{Confidentialit\'e} : cloisonnement entre agents et limitation des r\'eponses du CTI selon le r\^ole.
+\end{itemize}
+
+% ============================================================
+\section{Contraintes et exigences}\label{sec:contraintes}
+% ============================================================
+
+Le mod\`ele XGBoost utilis\'e pour la recommandation NBO peut reproduire certains biais pr\'esents dans les donn\'ees historiques d'apprentissage. Par exemple, certains segments de client\`ele ou certaines zones g\'eographiques peuvent \^etre moins souvent associ\'es \`a des offres premium. Pour limiter ce risque, la plateforme CCI applique des r\`egles m\'etier permettant de contr\^oler les recommandations et r\'ealise une revue trimestrielle par segment afin d'identifier et de corriger d'\'eventuelles disparit\'es. Cette d\'emarche contribue \`a garantir des recommandations plus coh\'erentes, \'equitables et fiables.
+
+\subsection{Contraintes techniques et organisationnelles}
+La premi\`ere contrainte est l'int\'egration entre les trois briques du projet : frontend, backend et service ML. Les formats de donn\'ees, les r\^oles utilisateur et les endpoints doivent rester coh\'erents.
+
+La deuxi\`eme contrainte est la confidentialit\'e. Le corpus utilis\'e dans le d\'ep\^ot est fictif ou g\'en\'er\'e en partie, ce qui permet de travailler sur un cas r\'ealiste sans exposer des donn\'ees clients sensibles. En contrepartie, les r\'esultats doivent \^etre interpr\'et\'es comme une d\'emonstration avanc\'ee et non comme une preuve de performance en production.
+
+La troisi\`eme contrainte est l'\'ethique de la d\'ecision assist\'ee. Les recommandations, scores et alertes doivent rester des aides \`a la d\'ecision. L'agent conserve la responsabilit\'e de l'interpr\'etation et de l'action commerciale.
+
+La quatri\`eme contrainte est le contr\^ole d'acc\`es. Le projet distingue clairement les r\^oles \texttt{agent} et \texttt{admin}. Cette s\'eparation structure les routes frontend, les autorisations backend et le p\'erim\`etre de l'assistant IA.
+
+\subsection{D\'efis li\'es aux donn\'ees}
+Les donn\'ees du projet soul\`event plusieurs d\'efis :
+
+\begin{itemize}
+    \item elles combinent CRM, catalogue, recommandations, conversations, activit\'es et artefacts ML ;
+    \item elles sont en partie g\'en\'er\'ees ou enrichies par scripts ;
+    \item elles doivent rester coh\'erentes avec un raisonnement commercial t\'el\'ecom ;
+    \item elles \'evoluent selon les scripts de g\'en\'eration, d'enrichissement et de validation.
+\end{itemize}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Ce chapitre a clarifi\'e les besoins m\'etier, les profils utilisateurs et les processus commerciaux cibl\'es par CCI.
+Il a montr\'e que la plateforme doit relier les signaux clients aux recommandations actionnables, tout en respectant les contraintes de s\'ecurit\'e et d'explicabilit\'e.
+Le chapitre suivant pr\'esente les sources de donn\'ees et leur pr\'eparation pour la mod\'elisation.

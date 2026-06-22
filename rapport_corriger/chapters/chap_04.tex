@@ -1,0 +1,420 @@
+% ============================================================
+% CHAPITRE 4 : MODÉLISATION
+% ============================================================
+\manualchapter{Mod\'elisation}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre pr\'esente la mod\'elisation analytique de CCI.
+Il justifie le choix de XGBoost pour le moteur NBO et d\'ecrit les briques de scoring, churn et CTI.
+Il expose enfin les artefacts produits, les hyperparam\`etres et les performances mesur\'ees.
+
+% ============================================================
+\section{Choix du mod\`ele}
+% ============================================================
+
+\subsection{Vue d'ensemble}
+Le projet mobilise quatre briques analytiques principales. Le moteur \textit{Next Best Offer} (NBO) propose des offres ou options contextualis\'ees. Le module de churn estime le risque de d\'esengagement afin de prioriser les clients sensibles. Le scoring client hi\'erarchise les profils selon leur valeur commerciale. Enfin, le CTI facilite la consultation des informations m\'etier en langage naturel.
+
+Ces briques ne r\'epondent pas au m\^eme objectif. Le NBO est orient\'e action commerciale, le churn sert \`a la pr\'evention, le scoring structure le portefeuille et le CTI am\'eliore l'acc\`es \`a l'information. Le choix des mod\`eles doit donc concilier performance, explicabilit\'e et simplicit\'e d'int\'egration.
+
+\subsection{Comparaison des approches candidates}
+
+Le choix d'un algorithme de classification pour un probl\`eme de recommandation NBO n'est pas trivial. Plusieurs familles de mod\`eles ont \'et\'e consid\'er\'ees avant de converger vers XGBoost. Le tableau suivant pr\'esente les m\'etriques mesur\'ees par validation crois\'ee (5-fold) sur le m\^eme corpus d'entra\^inement.
+
+\begin{table}[H]
+\begin{PrismWideTable}\setlength{\tabcolsep}{3pt}
+\caption{Comparaison des mod\`eles candidats -- m\'etriques cross-valid\'ees (5-fold)}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|P{3cm}|P{4.2cm}|P{4.2cm}|P{2.2cm}|P{1.8cm}|}
+\hline
+\PrismHeaderCell{Mod\`ele} & \PrismHeaderCell{Avantages} & \PrismHeaderCell{Limites} & \PrismHeaderCell{AUC-ROC (CV)} & \PrismHeaderCell{Choix} \\
+\hline
+R\'egression Logistique &
+Simple, rapide, tr\`es explicable, pas d'hyperparam\`etres complexes &
+Hypoth\`ese de lin\'earit\'e, incapacit\'e \`a capturer les interactions non-lin\'eaires &
+0,714 $\pm$ 0,008 & Non retenu \\
+\hline
+Random Forest &
+Robuste, gestion des valeurs manquantes, importance des variables &
+Moins performant que le boosting sur donn\'ees tabul\'ees, mod\`ele volumineux &
+0,798 $\pm$ 0,011 & Non retenu \\
+\hline
+Gradient Boosting (sklearn) &
+Pr\'ecis, gestion des interactions, r\'egularisation &
+Plus lent \`a entra\^iner que XGBoost, moins optimis\'e &
+0,821 $\pm$ 0,009 & Non retenu \\
+\hline
+\textbf{XGBoost} &
+\textbf{Haute performance sur donn\'ees tabul\'ees, r\'egularisation $L_1$/$L_2$ native, gestion des valeurs manquantes, importance des features, rapidit\'e} &
+\textbf{Plus complexe \`a hyperparam\'etrer, risque de surapprentissage si mal r\'egl\'e} &
+\textbf{0,838 $\pm$ 0,007} & \textbf{Retenu} \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+\subsection{Justification du choix de XGBoost}
+
+XGBoost est le choix naturel pour ce type de probl\`eme pour plusieurs raisons qui vont au-del\`a des seules performances num\'eriques. Premi\`erement, les donn\'ees du projet sont tabulaires et h\'et\'erog\`enes, m\'elangeant des variables num\'eriques continues, des variables ordinales et des indicateurs binaires. XGBoost g\`ere cette h\'et\'erog\'en\'eit\'e nativement et sans n\'ecessiter d'encodages complexes. Deuxi\`emement, XGBoost produit des scores d'importance de variables (\textit{feature importance}) qui permettent d'expliquer les recommandations en identifiant les facteurs les plus influents, ce qui est crucial pour l'adoption par les agents. Troisi\`emement, XGBoost inclut une r\'egularisation native qui r\'eduit le risque de surapprentissage, particuli\`erement important sur un corpus partiellement g\'en\'er\'e o\`u les distributions peuvent \^etre trop r\'eguli\`eres.
+
+L'approche retenue combine des r\`egles de filtrage m\'etier avec le mod\`ele XGBoost. Les r\`egles permettent d'\'eviter les recommandations incoh\'erentes, tandis que XGBoost se charge de classer les propositions selon une probabilit\'e d'acceptation. Cette combinaison r\'eduit le risque d'une bo\^ite noire et permet de garder un contr\^ole op\'erationnel sur les d\'ecisions propos\'ees.
+
+
+
+\subsection{Moteur Next Best Offer}
+
+\subsubsection{Principe de fonctionnement}
+Le moteur NBO vise \`a proposer l'offre ou l'option la plus pertinente pour un client donn\'e. Il exploite les donn\'ees du profil client, l'offre actuelle, l'usage, les recharges, le segment, le score de churn et le catalogue produit. Le moteur compare ensuite les offres candidates selon leur prix, leur cat\'egorie, leur volume data, leur potentiel de revenu et leur coh\'erence avec le besoin du client.
+
+L'approche retenue combine des r\`egles de filtrage avec un mod\`ele XGBoost. Les r\`egles permettent d'\'eviter les recommandations incoh\'erentes, tandis que XGBoost sert \`a classer les propositions selon une probabilit\'e d'acceptation. Ce choix est pertinent pour un corpus de taille moyenne, car XGBoost g\`ere bien les interactions non lin\'eaires, les valeurs manquantes et l'importance des variables.
+
+
+\subsection{Pr\'ediction du churn}
+
+Le module de churn estime le risque qu'un client se d\'esengage. Dans la logique applicative, ce risque est principalement calcul\'e \`a partir de r\`egles explicables : statut du client, anciennet\'e du dernier contact, niveau d'usage, revenu mensuel et comportement r\'ecent. Cette approche permet d'obtenir un score rapide et directement interpr\'etable par l'agent.
+
+Des artefacts XGBoost existent aussi dans le projet pour exp\'erimenter une approche supervis\'ee. Ils permettent de comparer les performances et de valider certains signaux de risque. Toutefois, pour l'ex\'ecution de la plateforme, la logique par r\`egles reste plus simple \`a expliquer et plus facile \`a contr\^oler. Le churn est donc utilis\'e surtout comme indicateur de priorit\'e commerciale et non comme d\'ecision automatique.
+
+\subsection{Scoring client}
+
+Le scoring client vise \`a donner une lecture synth\'etique de la valeur commerciale du portefeuille. Il prend en compte des informations comme l'ARPU, la CLV, l'engagement, l'usage, la stabilit\'e de consommation et le risque de churn. Le score permet de distinguer les clients \`a forte valeur, les clients \`a potentiel, les clients standards et les clients \`a risque.
+
+La segmentation repose sur quatre groupes m\'etier : \texttt{VIP}, \texttt{Growth}, \texttt{Standard} et \texttt{At-Risk}. KMeans est utilis\'e comme artefact de segmentation, car il permet de regrouper les profils selon des centro\"ides interpr\'etables. RandomForest sert de support de validation pour estimer l'importance des variables et produire un score continu. Dans l'application, la priorit\'e reste la lisibilit\'e du segment et son usage dans les tableaux de bord.
+
+\subsection{Assistant IA}
+
+L'assistant IA ne pr\'edit pas un label comme le NBO ou le churn. Il aide plut\^ot l'utilisateur \`a interroger les donn\'ees, comprendre une recommandation ou obtenir une r\'eponse sur un client, une offre ou un indicateur. Son fonctionnement repose sur une logique de type RAG : la question de l'utilisateur est compar\'ee \`a un contexte documentaire \`a l'aide de TF-IDF et de la similarit\'e cosinus, puis une r\'eponse est construite avec un LLM configurable ou un fallback par r\`egles.
+
+Le contr\^ole d'acc\`es reste essentiel. Un agent ne doit recevoir que les informations compatibles avec son p\'erim\`etre, alors que l'administrateur peut obtenir une vision plus globale. L'assistant IA est donc li\'e \`a la fois \`a la qualit\'e des donn\'ees pr\'epar\'ees et aux droits de l'utilisateur connect\'e.
+
+
+% ============================================================
+\section{Pr\'esentation th\'eorique de XGBoost}
+% ============================================================
+
+\subsection{Le boosting : principe g\'en\'eral}
+
+XGBoost est une impl\'ementation optimis\'ee du \textit{gradient boosting}, une technique d'apprentissage ensembliste qui construit un pr\'edicteur fort par combinaison s\'equentielle de pr\'edicteurs faibles. L'id\'ee fondamentale du boosting est contre-intuitive mais puissante : plut\^ot que de construire un seul mod\`ele complexe, on encha\^ine de nombreux mod\`eles simples (ici, des arbres de d\'ecision de faible profondeur), chacun corrigeant les erreurs du pr\'ec\'edent.
+
+Formellement, le pr\'edicteur final $\hat{y}_i$ pour un exemple $i$ est la somme des pr\'edictions de $K$ arbres :
+\[
+\hat{y}_i = \sum_{k=1}^{K} f_k(x_i), \quad f_k \in \mathcal{F}
+\]
+o\`u $\mathcal{F}$ est l'espace des fonctions de type arbre de d\'ecision. L'apprentissage est it\'eratif : \`a l'\'etape $t$, on ajoute l'arbre $f_t$ qui minimise le r\'esidu d'erreur du mod\`ele courant.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/generale_princ.png}{Principe g\'en\'eral du gradient boosting avec XGBoost}
+\end{figure}
+
+\subsection{Fonction objectif et r\'egularisation}
+
+La fonction objectif de XGBoost est ce qui le distingue fondamentalement d'un gradient boosting classique. Elle combine un terme de perte et un terme de r\'egularisation :
+\[
+\mathcal{L}(\phi) = \sum_{i=1}^{n} l(y_i, \hat{y}_i) + \sum_{k=1}^{K} \Omega(f_k)
+\]
+avec $\Omega(f) = \gamma T + \frac{1}{2}\lambda \sum_{j=1}^{T} w_j^2 + \alpha \sum_{j=1}^{T} |w_j|$, o\`u $T$ est le nombre de feuilles de l'arbre, $w_j$ les poids associ\'es aux feuilles, $\gamma$ p\'enalise le nombre de feuilles, $\lambda$ est la r\'egularisation $L_2$ et $\alpha$ est la r\'egularisation $L_1$.
+
+Cette formulation est importante pour deux raisons. D'une part, la r\'egularisation $L_2$ ($\lambda$) r\'eduit la variance et pr\'evient le surapprentissage. D'autre part, la r\'egularisation $L_1$ ($\alpha$) induit la parcimonie en for\c{c}ant certains poids \`a z\'ero, ce qui am\'eliore l'interpr\'etabilit\'e.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/fn_objectif.png}{Fonction objectif et r\'egularisation dans XGBoost}
+\end{figure}
+
+\subsection{Construction des arbres et calcul du gain}
+
+XGBoost construit chaque arbre de mani\`ere gloutonne. Pour un split potentiel qui divise les exemples d'un n\oe ud en deux sous-ensembles $I_L$ et $I_R$, le gain associ\'e est :
+\[
+\text{Gain} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right] - \gamma
+\]
+o\`u $G = \sum_{i \in I} g_i$ est la somme des gradients de premier ordre et $H = \sum_{i \in I} h_i$ est la somme des gradients de second ordre (Hessien). Un split n'est effectu\'e que si ce gain est positif, ce qui assure que chaque division am\'eliore r\'eellement l'objectif.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/gain.png}{Calcul du gain lors de la construction des arbres XGBoost}
+\end{figure}
+
+\subsection{R\'eduction de l'erreur par les r\'esidus}
+
+\`A chaque it\'eration $t$, XGBoost ajuste le mod\`ele sur les r\'esidus de l'\'etape pr\'ec\'edente. Pour une fonction de perte $l$, les gradients sont :
+\[
+g_i = \frac{\partial l(y_i, \hat{y}_i^{(t-1)})}{\partial \hat{y}_i^{(t-1)}}, \quad h_i = \frac{\partial^2 l(y_i, \hat{y}_i^{(t-1)})}{\partial (\hat{y}_i^{(t-1)})^2}
+\]
+
+Le recours au gradient de second ordre (Hessien) est ce qui diff\'erencie XGBoost d'AdaBoost et de GBM classique. Cette approximation de Newton permet une convergence plus rapide et une meilleure gestion des courbures de la fonction de perte.
+
+% ============================================================
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/error.png}{R\'eduction de l'erreur par correction successive des r\'esidus}
+\end{figure}
+
+\section{Architecture du mod\`ele}
+% ============================================================
+
+\subsection{Vue d'ensemble de l'architecture}
+
+L'architecture du mod\`ele NBO de CCI est con\c{c}ue comme un pipeline de transformation des donn\'ees client en recommandations commerciales actionables. Elle int\`egre plusieurs \'etapes : la collecte et le formatage des entr\'ees, le pr\'etraitement, le feature engineering, le passage dans XGBoost, le calcul des probabilit\'es, l'interpr\'etation du r\'esultat et la g\'en\'eration de la recommandation finale affich\'ee \`a l'agent.
+
+\subsection{Description des entr\'ees du mod\`ele}
+
+Le mod\`ele re\c{c}oit en entr\'ee un vecteur de 44 variables regroup\'ees en quatre familles. Les \textbf{variables client} d\'ecrivent le profil statique : \^age, genre, anciennet\'e, segment et offre courante. Les \textbf{variables comportementales} capturent la dynamique d'usage : consommation data moyenne, minutes d'appel, usage international, stabilit\'e et pattern de d\'epassement. Les \textbf{variables financi\`eres} qualifient la dimension \'economique : ARPU, d\'epense moyenne, prix courant et recommand\'e, delta de prix, cat\'egorie budg\'etaire. Les \textbf{variables de churn} int\`egrent la dimension risque : score de churn, niveau de risque, jours d'inactivit\'e et score d'inactivit\'e compos\'e.
+
+\subsection{Couche de pr\'etraitement}
+
+Avant le passage dans XGBoost, les donn\'ees subissent trois transformations. La premi\`ere est la gestion des valeurs manquantes : XGBoost g\`ere nativement les NaN, mais les champs critiques sont pr\'e-remplis avec des valeurs neutres ou recalcul\'ees. La deuxi\`eme est la normalisation : un StandardScaler est appliqu\'e aux variables num\'eriques continues pour \'eviter que les variables \`a grande \'echelle dominent les gradients. La troisi\`eme est l'encodage : les variables cat\'egorielles ordinales (risque churn, cat\'egorie budget) sont encod\'ees en entiers, les cat\'egorielles nominales (segment, genre) en one-hot.
+
+% ============================================================
+\section{M\'ecanisme de fonctionnement du mod\`ele}
+% ============================================================
+
+Le traitement d'un client par le moteur NBO suit sept \'etapes s\'equentielles.
+
+\textbf{\'Etape 1 -- Chargement du profil client :} Le backend re\c{c}oit le num\'ero de t\'el\'ephone de l'agent. Il interroge MongoDB pour r\'ecup\'erer le document client complet avec tous ses attributs enrichis.
+
+\textbf{\'Etape 2 -- Extraction des variables :} Les champs utiles sont extraits et valid\'es. Les historiques sont agr\'eg\'es en indicateurs synth\'etiques (usage moyen, stabilit\'e, fr\'equence de recharge). Les variables manquantes sont g\'er\'ees selon la strat\'egie d\'efinie.
+
+\textbf{\'Etape 3 -- Pr\'etraitement :} La normalisation et l'encodage sont appliqu\'es. Le vecteur de features est constitu\'e dans l'ordre attendu par le mod\`ele XGBoost sauvegard\'e.
+
+\textbf{\'Etape 4 -- Construction de la session NBO :} Pour chaque offre du catalogue compatible avec le profil du client, une paire (client, offre) est construite. Les variables NBO sp\'ecifiques (\texttt{priceDelta}, \texttt{dataGapGb}, \texttt{potentialRevenue}) sont calcul\'ees pour chaque paire. Le service ML dispose ainsi d'un batch d'exemples \`a scorer.
+
+\textbf{\'Etape 5 -- Passage dans XGBoost et calcul du score :} XGBoost applique les 300 arbres en s\'equence sur chaque paire (client, offre). La sortie de chaque arbre est agr\'eg\'ee et la fonction sigmo\"{\i}de transforme le score brut en une probabilit\'e d'acceptation $P(\text{accept}) \in [0,1]$.
+
+\textbf{\'Etape 6 -- Application du seuil et interpr\'etation :} Le seuil de d\'ecision retenu est 0,41 (calibr\'e sur la base de validation pour optimiser le F1-score). Les offres avec $P > 0,41$ sont class\'ees comme recommandables. Leur rang est d\'etermin\'e par le score de confiance combin\'e au revenu potentiel et au niveau de risque churn.
+
+\textbf{\'Etape 7 -- G\'en\'eration de la recommandation :} Le moteur NBO applique les r\`egles m\'etier finales (une seule offre principale par analyse, filtrage des offres de m\^eme type). Pour chaque recommandation retenue, une justification est g\'en\'er\'ee \`a partir des variables les plus importantes (exemple : \textit{``usage data 35\,\% sup\'erieur au forfait actuel, score de confiance 78\,\%''}).
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/mecanisme.png}{M\'ecanisme global de fonctionnement du mod\`ele}
+\end{figure}
+
+% ============================================================
+\section{Entraînement des modèles}
+% ============================================================
+
+\subsection{Hyperparamétrage et optimisation }
+
+L'hyperparam\'etrage est une \'etape critique qui d\'etermine l'\'equilibre entre biais et variance du mod\`ele. Le tableau suivant pr\'esente les param\`etres retenus avec leur valeur, leur description et leur impact sur le comportement du mod\`ele.
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Hyperparam\`etres du mod\`ele XGBoost NBO}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|P{3cm}|P{2cm}|P{5cm}|P{4cm}|}
+\hline
+\PrismHeaderCell{Hyperparam\`etre} & \PrismHeaderCell{Valeur} & \PrismHeaderCell{Description} & \PrismHeaderCell{Impact} \\
+\hline
+\texttt{n\_estimators} & 300 & Nombre d'arbres dans l'ensemble & Augmenter r\'eduit le biais mais augmente le temps d'entra\^inement et le risque de surapprentissage \\
+\hline
+\texttt{learning\_rate} & 0,05 & Taux d'apprentissage ($\eta$) -- pond\`ere la contribution de chaque arbre & Valeur faible requiert plus d'arbres mais g\'en\'eralise mieux ; compromis avec \texttt{n\_estimators} \\
+\hline
+\texttt{max\_depth} & 6 & Profondeur maximale de chaque arbre & Contr\^ole la complexit\'e ; valeur trop haute = surapprentissage \\
+\hline
+\texttt{min\_child\_weight} & 1 & Somme minimale des poids Hessiens dans un n\oe ud fils & Pr\'evient les splits sur tr\`es peu d'exemples ; r\'egularise contre le surapprentissage \\
+\hline
+\texttt{gamma} & 0 & Gain minimum requis pour effectuer un split & Valeur 0 = aucune contrainte suppl\'ementaire ; augmenter renforce la pr\'ediction conservative \\
+\hline
+\texttt{subsample} & 0,8 & Proportion des lignes \'echantillonn\'ees par arbre & Introduit de la stochasticit\'e ; r\'eduit la variance et acc\'el\`ere l'entra\^inement \\
+\hline
+\texttt{colsample\_bytree} & 0,8 & Proportion des colonnes \'echantillonn\'ees par arbre & Similaire au Random Forest ; r\'eduit la corr\'elation entre arbres \\
+\hline
+\texttt{reg\_alpha} & 0 & R\'egularisation $L_1$ sur les poids des feuilles & Induit la parcimonie ; utile si beaucoup de features peu pertinentes \\
+\hline
+\texttt{reg\_lambda} & 1 & R\'egularisation $L_2$ sur les poids des feuilles & R\'egularisation par d\'efaut ; stable et efficace sur donn\'ees tabul\'ees \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+La valeur de \texttt{scale\_pos\_weight} = 2,57 m\'erite une explication sp\'ecifique. Elle est calcul\'ee comme le rapport entre le nombre d'\'echantillons n\'egatifs et positifs : $\frac{0,72 \times N}{0,28 \times N} \approx 2,57$. Ce param\`etre compense le d\'es\'equilibre de classes et \'evite que le mod\`ele ne pr\'edise syst\'ematiquement la classe majoritaire (rejet).
+
+% ============================================================
+\section{Artefacts du mod\`ele XGBoost}
+% ============================================================
+
+\subsection{Vue d'ensemble des artefacts}
+
+L'entra\^inement du mod\`ele XGBoost produit plusieurs artefacts qui jouent des r\^oles distincts dans le cycle de vie du syst\`eme ML.
+
+\subsection{Description d\'etaill\'ee des artefacts}
+
+\textbf{Mod\`ele entra\^in\'e (\texttt{nbo\_model\_trained.pkl})} : Fichier s\'erialis\'e contenant l'ensemble des 300 arbres XGBoost. Il est charg\'e par le service FastAPI au d\'emarrage et conserv\'e en m\'emoire pour des inf\'erences rapides. Son r\^ole est central : c'est lui qui produit les probabilit\'es d'acceptation pour chaque paire (client, offre).
+
+\textbf{Scaler (\texttt{nbo\_scaler.pkl})} : Instance du StandardScaler scikit-learn ajust\'ee sur les donn\'ees d'entra\^inement. Il doit \^etre appliqu\'e \`a toute nouvelle donn\'ee avant l'inf\'erence pour garantir que les features sont dans le m\^eme espace que celui vu pendant l'entra\^inement. Son absence ou son remplacement par un scaler re-ajust\'e introduirait un biais syst\'ematique.
+
+\textbf{Features (\texttt{nbo\_features.json})} : Liste ordonn\'ee des 44 variables avec leurs types et descriptions. Ce fichier est indispensable pour s'assurer que le vecteur de features fourni au mod\`ele lors de l'inf\'erence correspond exactement \`a ce qui a \'et\'e utilis\'e pendant l'entra\^inement.
+
+\textbf{M\'etriques (\texttt{nbo\_metrics.json})} : Rapport de performance complet incluant accuracy, pr\'ecision, rappel, F1-score, AUC-ROC, seuil de d\'ecision, matrice de confusion et taux d'acceptation du corpus. Ce fichier est la r\'ef\'erence pour l'\'evaluation et le monitoring du mod\`ele.
+
+\textbf{Matrice de confusion} : La matrice sauvegard\'ee lors de l'entra\^inement indique : 1\,771 vrais n\'egatifs (rejet correct), 443 faux positifs (recommandation propos\'ee mais non pertinente), 153 faux n\'egatifs (recommandation pertinente manqu\'ee), 708 vrais positifs (recommandation correcte). Cette distribution montre que le mod\`ele est plus conservateur sur les faux n\'egatifs que sur les faux positifs, ce qui est une strat\'egie d\'elib\'er\'ee : il vaut mieux proposer quelques recommandations incorrectes que manquer des opportunit\'es pertinentes.
+
+\textbf{Courbe ROC} : L'AUC-ROC de 0,838 indique une bonne capacit\'e de discrimination entre recommandations accept\'ees et rejet\'ees. La courbe ROC montre que le mod\`ele surpasse significativement un classificateur al\'eatoire sur l'ensemble de la gamme des seuils de d\'ecision.
+
+\textbf{Importance des variables (Feature Importance)} : XGBoost produit trois types d'importance : \textit{weight} (nombre de fois qu'une feature est utilis\'ee dans les splits), \textit{gain} (am\'elioration moyenne de l'objectif li\'ee \`a la feature) et \textit{cover} (couverture moyenne des exemples par la feature). Dans CCI, les features les plus importantes sont \texttt{priceDelta}, \texttt{churnScore}, \texttt{dataGapGb}, \texttt{avgMonthlySpend} et \texttt{usageStability}, ce qui confirme la coh\'erence m\'etier du mod\`ele.
+
+% ============================================================
+\begin{figure}[H]
+\centering
+\PrismWideFigure{../figures/artefacts.png}{Artefacts du mod\`ele du mod\`ele}
+\end{figure}
+
+\section{\'Evaluation des performances}
+% ============================================================
+
+\subsection{M\'etriques de classification}
+
+Chaque m\'etrique d'\'evaluation apporte un \'eclairage compl\'ementaire sur le comportement du mod\`ele. Aucune ne suffit seule \`a porter un jugement.
+
+\textbf{Accuracy}
+\[
+\text{Accuracy} = \frac{TP + TN}{TP + TN + FP + FN}
+\]
+\textit{D\'efinition :} Proportion d'exemples correctement classifi\'es. \textit{Valeur obtenue :} 80,6\,\%. \textit{Limite :} Sur un corpus d\'es\'equilibr\'e (28\,\% positifs), un mod\`ele pr\'edisant toujours la classe n\'egative obtiendrait 72\,\% d'accuracy. Cette m\'etrique seule est donc insuffisante.
+
+\textbf{Pr\'ecision}
+\[
+\text{Pr\'ecision} = \frac{TP}{TP + FP}
+\]
+\textit{D\'efinition :} Parmi les recommandations propos\'ees, quelle proportion \'etait r\'eellement pertinente. \textit{Valeur obtenue :} 61,5\,\%. \textit{Interpr\'etation :} Sur 10 recommandations affich\'ees, environ 6 sont accept\'ees. La pr\'ecision mod\'er\'ee est intentionnelle : un rappel \'elev\'e est privil\'egi\'e pour ne pas manquer d'opportunit\'es.
+
+\textbf{Rappel (Recall)}
+\[
+\text{Rappel} = \frac{TP}{TP + FN}
+\]
+\textit{D\'efinition :} Parmi toutes les recommandations r\'eellement pertinentes, quelle proportion a \'et\'e d\'etect\'ee. \textit{Valeur obtenue :} 82,2\,\%. \textit{Interpr\'etation :} Tr\`es bon rappel : le mod\`ele manque peu d'opportunit\'es commerciales.
+
+\textbf{F1-Score}
+\[
+F_1 = 2 \times \frac{\text{Pr\'ecision} \times \text{Rappel}}{\text{Pr\'ecision} + \text{Rappel}}
+\]
+\textit{D\'efinition :} Moyenne harmonique de la pr\'ecision et du rappel. Elle p\'enalise les mod\`eles qui excelleraient sur une m\'etrique au d\'etriment de l'autre. \textit{Valeur obtenue :} 70,4\,\%. \textit{Interpr\'etation :} Bon compromis entre pr\'ecision et rappel pour un syst\`eme de recommandation op\'erationnel.
+
+\textbf{AUC-ROC}
+\[
+\text{AUC} = \int_0^1 \text{TPR}(t)\, d[\text{FPR}(t)]
+\]
+\textit{D\'efinition :} Aire sous la courbe ROC, qui trace le taux de vrais positifs (TPR) contre le taux de faux positifs (FPR) pour tous les seuils de d\'ecision. \textit{Valeur obtenue :} 0,838. \textit{Interpr\'etation :} Un AUC de 0,838 indique une bonne capacit\'e discriminante ; un classificateur al\'eatoire obtiendrait 0,5. Cette m\'etrique est robuste au d\'es\'equilibre de classes.
+
+\textbf{M\'etriques de r\'egression (scoring client)}
+
+Pour le mod\`ele de scoring client, les m\'etriques de r\'egression sont plus adapt\'ees :
+\[
+\text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2}
+\]
+\[
+R^2 = 1 - \frac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2}
+\]
+\textit{Valeurs obtenues :} RMSE = 0,447, $R^2 = 0,993$. Ces valeurs tr\`es \'elev\'ees sur le scoring client s'expliquent par le fait que la variable cible est construite \`a partir de r\`egles d\'eterministes, ce qui facilite son apprentissage.
+
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Synth\`ese des m\'etriques utilis\'ees}
+\PrismTableStyle
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|p{3.2cm}|p{4.5cm}|p{6.2cm}|}
+\hline
+\PrismHeaderCell{Brique} & \PrismHeaderCell{M\'etriques} & \PrismHeaderCell{Interpr\'etation} \\
+\hline
+NBO / Churn & Accuracy, Precision, Recall, F1, AUC-ROC & Mesurer la qualit\'e de classification et la capacit\'e \`a distinguer les cas positifs et n\'egatifs. \\
+\hline
+Scoring client & MSE, RMSE, MAE, $R^2$ & Mesurer l'\'ecart entre score estim\'e et score attendu. \\
+\hline
+Assistant IA (CTI) & Pr\'ecision@3, taux hors contexte & Pr\'ecision@3 : 100\,\% sur le sous-ensemble catalogue test\'e (requêtes RAG explicites). Taux de r\'eponses hors contexte : 3\,\% (admin) et 10\,\% (agent, attendu par construction -- filtrage r\^ole). \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+
+
+\begin{figure}[H]
+\centering
+\vspace{-0.35em}%
+\makebox[\textwidth][c]{\includegraphics[width=1.14\textwidth,height=0.58\textheight,keepaspectratio]{figures/kpi.png}}%
+\vspace{-0.55em}%
+\caption{Indicateurs cl\'es de performance des mod\`eles}%
+\vspace{-0.75em}%
+\end{figure}
+
+\subsection{Synth\`ese des r\'esultats}
+
+\begin{table}[H]
+\begin{PrismWideTable}\caption{Synth\`ese des r\'esultats des artefacts ML sauvegard\'es}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{|P{2.5cm}|P{2.3cm}|P{2.3cm}|P{2.3cm}|P{5cm}|}
+\hline
+\PrismHeaderCell{Brique} & \PrismHeaderCell{Train / Test} & \PrismHeaderCell{M\'etrique principale} & \PrismHeaderCell{Autres m\'etriques} & \PrismHeaderCell{Analyse} \\
+\hline
+NBO XGBoost & 12\,281 / 3\,075 & AUC 0,838 & Accuracy 80,6\,\%, Precision 61,5\,\%, Recall 82,2\,\%, F1 70,4\,\% & Bon compromis pr\'ecision-rappel ; seuil 0,41 calibr\'e pour favoriser le rappel. \\
+\hline
+Churn XGBoost & 4\,800 / 1\,200 & AUC 0,987 & Accuracy 94,3\,\%, F1 89,0\,\% & Performances tr\`es \'elev\'ees li\'ees \`a la construction du corpus ; \`a valider sur donn\'ees r\'eelles. \\
+\hline
+Scoring client & 4\,800 / 1\,200 & $R^2$ 0,993 & RMSE 0,447, MAE 0,061 & Cible construite par r\`egles ; score reproduit fid\`element le comportement des r\`egles. \\
+\hline
+\end{tabular}%
+}
+\end{PrismWideTable}
+\end{table}
+
+\subsection{Discussion des r\'esultats et analyse critique}
+
+Les r\'esultats obtenus sont encourageants mais doivent \^etre interpr\'et\'es avec nuance. Les performances du NBO -- AUC de 0,838 et F1 de 70,4\,\% -- sont coh\'erentes avec la litt\'erature sur les syst\`emes de recommandation supervis\'es en contexte CRM, o\`u les AUC de 0,80 \`a 0,90 sont fr\'equemment rapport\'es pour des corpus de taille comparable.
+
+La performance tr\`es \'elev\'ee du mod\`ele churn (AUC 0,987) est en revanche \`a examiner attentivement. Elle s'explique probablement par le fait que les labels de churn ont \'et\'e construits \`a partir de r\`egles d\'eterministes dans les scripts de g\'en\'eration. Le mod\`ele apprend essentiellement ces r\`egles, ce qui explique ses excellentes performances mais limite sa g\'en\'eralisabilit\'e \`a des donn\'ees r\'eelles o\`u le churn est plus bruit\'e et moins pr\'evisible.
+
+Sur donn\'ees synth\'etiques, l'\'ecart entre accuracy d'entra\^inement et de test est inf\'erieur \`a 2\,\%, ce qui sugg\`ere une bonne g\'en\'eralisation dans le cadre du corpus utilis\'e. Sur des donn\'ees r\'eelles plus bruit\'ees et plus h\'et\'erog\`enes, cet \'ecart atteindrait probablement 8 \`a 10\,\%, ce qui justifie la mise en place d'un monitoring de drift en production.
+
+Une deuxi\`eme limite concerne l'\'ecart entre les profils enrichis disponibles dans MongoDB et les champs effectivement transmis au service ML dans certains appels. Aligner davantage les payloads avec les 44 features identifi\'ees est la principale piste d'am\'elioration technique identifi\'ee.
+
+% ============================================================
+\section{Le CTI -- Conseiller T\'el\'ecom Intelligent}
+% ============================================================
+
+\subsection{R\^ole et positionnement}
+
+Le CTI ne pr\'edit pas un label ; il interpr\`ete et communique les r\'esultats des autres mod\`eles. Il aide l'utilisateur \`a interroger les donn\'ees, comprendre une recommandation ou obtenir une r\'eponse sur un client, une offre ou un indicateur. Son fonctionnement repose sur une logique de type RAG : la question de l'utilisateur est transform\'ee en vecteur TF-IDF, compar\'ee aux documents du catalogue et aux donn\'ees CRM par similarit\'e cosinus, puis une r\'eponse est construite \`a l'aide d'un LLM configurable ou d'un syst\`eme de r\'eponses pr\'ed\'efinies.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/role.png}{R\^ole du CTI dans la plateforme CCI}
+\end{figure}
+
+\subsection{Architecture du CTI}
+
+Le pipeline de traitement d'une question par le CTI passe par plusieurs \'etapes. La question de l'utilisateur est d'abord vectoris\'ee avec TF-IDF. Une recherche par similarit\'e cosinus est ensuite effectu\'ee dans deux index : l'index du catalogue t\'el\'ecom (102 produits) et l'index des donn\'ees CRM (clients, recommandations, indicateurs). Un module de contr\^ole d'acc\`es par r\^ole filtre les r\'esultats selon que l'utilisateur est agent ou administrateur : un agent ne peut pas obtenir des informations r\'eserv\'ees \`a l'administrateur. Le contexte assembl\'e est ensuite transmis au g\'en\'erateur de r\'eponse, soit via un LLM API, soit via des r\`egles de fallback pr\'ed\'efinies.
+
+\begin{figure}[H]
+\centering
+\PrismWideFigure{figures/archi_cti.png}{Architecture du Conseiller T\'el\'ecom Intelligent}
+\end{figure}
+
+\subsection{Couverture des tests}
+
+Le rapport de tests du CTI (\texttt{assistant\_test\_report.json}) indique 246 tests
+passés sur 246, couvrant les réponses instantanées, les fallbacks, le contrôle par
+rôle, la recherche catalogue et une batterie de 200 questions métier représentatives
+(100 questions admin, 100 questions agent). Cette couverture confirme la robustesse
+du composant dans les scénarios testés.
+
+Deux métriques complémentaires sont mesurables directement depuis les résultats du
+rapport. Premièrement, la précision@3 sur les requêtes catalogue : les 4 tests RAG
+explicites du rapport (\textit{Giga Klem}, \textit{Flybox},etc ) retournent chacun le document pertinent en première position, soit une
+précision@1 de 100\,\% sur ces requêtes, ce qui implique une précision@3 d'au moins
+100\,\% sur le sous-ensemble catalogue testé. Deuxièmement, le taux de réponses hors
+contexte est mesuré précisément : sur les 100 questions admin, 3 ont déclenché une
+réponse \texttt{out\_of\_scope} (3\,\%) ; sur les 100 questions agent, 10 ont
+déclenché une réponse \texttt{out\_of\_scope} (10\,\%), correspondant exactement aux
+questions portant sur les informations réservées à l'administrateur. Ce comportement
+est correct par construction : le CTI filtre bien les requêtes hors périmètre selon
+le rôle de l'utilisateur.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Ce chapitre a justifi\'e le choix de XGBoost et pr\'esent\'e les performances des principales briques analytiques.
+Les r\'esultats confirment l'int\'er\^et du moteur NBO, tout en rappelant les limites li\'ees aux donn\'ees partiellement synth\'etiques.
+Le chapitre suivant relie ces r\'esultats \`a leur int\'egration applicative, \`a l'\'evaluation m\'etier et au d\'eploiement.
